@@ -1,0 +1,34 @@
+name: SupplyTrace dependency gate
+
+on:
+  pull_request:
+    paths: ["requirements*.txt", "pyproject.toml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # upload SARIF to GitHub code scanning
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install SupplyTrace
+        run: pip install git+https://github.com/yuvaraja26/supplytrace
+      - name: Allow unprivileged user namespaces (network isolation)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Scan dependencies
+        run: supplytrace scan-reqs requirements.txt --sarif supplytrace.sarif --html supplytrace.html --fail-on malicious
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: supplytrace.sarif
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: supplytrace-report
+          path: supplytrace.html

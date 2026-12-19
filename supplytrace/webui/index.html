@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SupplyTrace Console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%2327d796%27 stroke-width=%272%27%3E%3Cpath d=%27M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z%27/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#06080c;--bg2:#0b0f16;--panel:#0f141d;--panel2:#141b26;--panel3:#19212e;--line:#1c2533;--line2:#283346;
+  --text:#e8ecf4;--mute:#8691a8;--dim:#5a657b;
+  --red:#ff4d5e;--orange:#ff8a3d;--amber:#ffc23d;--green:#27d796;--blue:#5aa2ff;--violet:#a98bff;--cyan:#3fd6e8;
+  --mono:ui-monospace,"JetBrains Mono","Fira Code",Menlo,Consolas,monospace;
+  --r:14px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;
+  background-image:radial-gradient(1100px 520px at 85% -12%,rgba(90,162,255,.09),transparent 60%),
+                   radial-gradient(900px 500px at -10% 115%,rgba(39,215,150,.07),transparent 60%)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text)}
+a{color:inherit}
+code{font-family:var(--mono);font-size:.92em;color:#b5c8ff}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#1d2735;border-radius:10px;border:2px solid transparent;background-clip:padding-box}
+
+/* ---------- top bar ---------- */
+.top{height:58px;display:flex;align-items:center;gap:16px;padding:0 20px;border-bottom:1px solid var(--line);background:rgba(6,8,12,.82);backdrop-filter:blur(10px)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px;font-size:17px;cursor:pointer;user-select:none}
+.logo svg{filter:drop-shadow(0 0 8px rgba(39,215,150,.55))}
+.logo b{color:var(--green)}
+.crumb{color:var(--dim);font-size:13px;display:flex;gap:8px;align-items:center;min-width:0}
+.crumb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:380px;color:var(--mute)}
+.spacer{flex:1}
+.pill{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mute);background:var(--panel);border:1px solid var(--line);padding:5px 11px;border-radius:99px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:none}
+.dot.ok{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.warn{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.dot.run{background:var(--blue);box-shadow:0 0 8px var(--blue);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.35}}
+.kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--mute)}
+
+/* ---------- layout ---------- */
+.wrap{display:grid;grid-template-columns:360px 1fr;height:calc(100% - 58px)}
+aside{border-right:1px solid var(--line);background:rgba(11,15,22,.72);display:flex;flex-direction:column;min-height:0}
+main{overflow:auto;padding:24px 28px 70px;min-width:0;scroll-behavior:smooth}
+.sec{padding:16px 16px 14px;border-bottom:1px solid var(--line)}
+.h3{margin:0 0 10px;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mute);font-weight:600;display:flex;align-items:center;gap:8px}
+.h3 .spacer{flex:1}
+.link{background:none;border:0;color:var(--dim);font-size:11px;letter-spacing:0;text-transform:none;padding:0}
+.link:hover{color:var(--text)}
+
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:3px;margin-bottom:12px;gap:2px}
+.tabs button{background:none;border:0;padding:7px 2px;border-radius:8px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs button svg{opacity:.75}
+.tabs button.on{background:var(--panel3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.tabs button.on svg{opacity:1;stroke:var(--green)}
+.field{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:9px 12px;outline:none;transition:.15s}
+.field:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(90,162,255,.14)}
+textarea.field{font-family:var(--mono);font-size:12px;resize:vertical;min-height:108px;line-height:1.55}
+select.field{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);
+  background-position:calc(100% - 16px) 52%,calc(100% - 11px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+.lbl{font-size:11.5px;color:var(--dim);margin:8px 0 5px;display:flex;justify-content:space-between}
+.drop{display:block;border:1.5px dashed var(--line2);border-radius:12px;padding:20px 12px;text-align:center;color:var(--mute);background:var(--bg2);transition:.15s;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--green);color:var(--text);background:rgba(39,215,150,.05)}
+.drop b{color:var(--text)}
+.drop small{display:block;margin-top:4px;color:var(--dim);font-size:11.5px}
+.seg{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:2px;margin-bottom:6px}
+.seg button{background:none;border:0;font-size:11.5px;padding:3px 10px;border-radius:6px;color:var(--mute)}
+.seg button.on{background:var(--panel3);color:var(--text)}
+.vs{display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:11px;margin:4px 0;gap:8px}
+.vs:before,.vs:after{content:"";flex:1;height:1px;background:var(--line)}
+.switch{display:flex;align-items:center;gap:9px;margin:12px 0 0;font-size:12.5px;color:var(--mute);user-select:none;cursor:pointer}
+.switch input{display:none}
+.switch i{width:34px;height:19px;border-radius:99px;background:var(--line2);position:relative;transition:.15s;flex:none}
+.switch i:after{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;border-radius:50%;background:#cfd6e4;transition:.15s}
+.switch input:checked+i{background:var(--green)}
+.switch input:checked+i:after{left:18px;background:#05130d}
+.btn{border:0;border-radius:9px;padding:10px 14px;font-weight:650;background:var(--green);color:#03140c;width:100%;margin-top:12px;box-shadow:0 6px 22px -10px rgba(39,215,150,.7);transition:.15s}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn.ghost{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.btn.sm{width:auto;margin:0;padding:6px 11px;font-size:12px}
+.err{color:var(--red);font-size:12px;margin-top:8px}
+.note{font-size:11.5px;color:var(--dim);margin-top:7px}
+
+.hist{flex:1;overflow:auto;padding:14px 10px 24px;min-height:0}
+.hist .h3{padding:0 6px}
+.search{position:relative;margin:0 6px 8px}
+.search input{padding-left:32px;padding-right:36px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);opacity:.5}
+.search .kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+.chips{display:flex;gap:5px;margin:0 6px 10px;flex-wrap:wrap}
+.chips button{background:var(--bg2);border:1px solid var(--line);border-radius:99px;padding:2px 10px;font-size:11.5px;color:var(--mute)}
+.chips button.on{color:var(--text);border-color:var(--line2);background:var(--panel3)}
+.job{display:grid;grid-template-columns:22px 1fr auto;gap:0 9px;padding:9px 9px;border-radius:10px;cursor:pointer;border:1px solid transparent;position:relative;align-items:center}
+.job:hover{background:var(--panel)}
+.job.sel{background:var(--panel2);border-color:var(--line2)}
+.job .ic{grid-row:span 2;width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:var(--panel3);color:var(--mute)}
+.job .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}
+.job .s{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:2}
+.job .badge{grid-row:span 2}
+.job .del{position:absolute;right:6px;top:6px;opacity:0;background:var(--panel3);border:0;border-radius:6px;width:20px;height:20px;line-height:18px;color:var(--mute);font-size:14px}
+.job:hover .del{opacity:1}
+.job .del:hover{color:var(--red)}
+.badge{font-size:10.5px;font-weight:800;letter-spacing:.7px;padding:3px 8px;border-radius:6px;white-space:nowrap;display:inline-block}
+.b-MALICIOUS{background:rgba(255,77,94,.14);color:var(--red);box-shadow:inset 0 0 0 1px rgba(255,77,94,.38)}
+.b-SUSPICIOUS{background:rgba(255,194,61,.12);color:var(--amber);box-shadow:inset 0 0 0 1px rgba(255,194,61,.36)}
+.b-CLEAN{background:rgba(39,215,150,.1);color:var(--green);box-shadow:inset 0 0 0 1px rgba(39,215,150,.32)}
+.b-run{background:rgba(90,162,255,.12);color:var(--blue);box-shadow:inset 0 0 0 1px rgba(90,162,255,.32)}
+.b-error{background:rgba(255,77,94,.06);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line2)}
+.empty{color:var(--dim);font-size:12.5px;padding:10px;text-align:center}
+
+/* ---------- generic ---------- */
+h1{font-size:25px;margin:0;letter-spacing:-.4px}
+.sub{color:var(--mute);margin-top:4px;max-width:760px}
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;margin-bottom:16px}
+.card>h2,.ch{font-size:12px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mute);margin:0 0 14px;font-weight:600;display:flex;align-items:center;gap:10px}
+.ch .cnt,.card>h2 .cnt{color:var(--dim);letter-spacing:0;text-transform:none;font-weight:500}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px}
+.grid2>.card,.grid3>.card{margin-bottom:0}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:14px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:15px 17px;position:relative;overflow:hidden}
+.stat .k{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute)}
+.stat .v{font-size:29px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.stat .x{font-size:11.5px;color:var(--dim)}
+.stat:after{content:"";position:absolute;right:-28px;top:-28px;width:84px;height:84px;border-radius:50%;opacity:.13;background:currentColor}
+.bars .b{display:grid;grid-template-columns:1fr 34px;gap:4px 10px;margin-bottom:9px;font-size:12.5px}
+.bars .b .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .b .t code{color:var(--dim);font-size:11px;margin-right:6px}
+.bars .b .n{text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.bars .b .bar{grid-column:span 2;height:5px;border-radius:9px;background:var(--bg2);overflow:hidden}
+.bars .b .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--red),var(--orange))}
+.feed{display:flex;flex-direction:column;gap:6px;max-height:260px;overflow:auto}
+.feed .i{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:7px 10px;border-radius:9px;background:var(--bg2);border:1px solid var(--line);cursor:pointer;font-size:12.5px}
+.feed .i:hover{border-color:var(--line2)}
+.feed .i code{word-break:break-all;color:#ffc7cd}
+.tt{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);background:var(--panel3);border-radius:5px;padding:1px 6px}
+.donut{display:flex;gap:18px;align-items:center}
+.legend div{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:6px 0;color:var(--mute)}
+.legend b{color:var(--text);margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.fstep{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:13px}
+.fstep .i{font-family:var(--mono);color:var(--cyan);font-size:11px}
+.fstep b{display:block;margin:3px 0}
+.fstep p{margin:0;color:var(--mute);font-size:12.5px}
+.cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+
+/* ---------- scan detail ---------- */
+.dhead{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center}
+.ring{position:relative;width:108px;height:108px}
+.ring svg{transform:rotate(-90deg)}
+.ring .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .num b{font-size:29px;line-height:1}
+.ring .num span{font-size:10px;color:var(--mute);letter-spacing:1px;text-transform:uppercase;margin-top:3px}
+.pkg{font-size:23px;font-weight:800;letter-spacing:-.3px;word-break:break-all}
+.pkg small{font-weight:500;color:var(--mute);font-size:15px;margin-left:6px}
+.meta{color:var(--mute);font-size:12.5px;margin-top:3px;display:flex;gap:6px 14px;flex-wrap:wrap}
+.meta span{display:inline-flex;align-items:center;gap:5px}
+.vbig{font-size:21px;font-weight:900;letter-spacing:2.5px;padding:12px 20px;border-radius:12px;text-align:center;white-space:nowrap}
+.vbig small{display:block;font-size:10.5px;letter-spacing:1px;font-weight:600;opacity:.8;margin-top:2px}
+.dl{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.dl a,.dl button{font-size:12px;text-decoration:none;padding:5px 10px;border-radius:8px;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line2);border:0;display:inline-flex;gap:6px;align-items:center}
+.dl a:hover,.dl button:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+.dl .sep{width:1px;background:var(--line2);margin:2px 3px}
+
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 2px}
+.pnode{position:relative;padding:0 6px;text-align:center}
+.pnode .c{width:36px;height:36px;border-radius:50%;margin:0 auto 7px;display:flex;align-items:center;justify-content:center;background:var(--bg2);border:2px solid var(--line2);font-weight:800;font-size:13px;position:relative;z-index:1}
+.pnode:not(:last-child):after{content:"";position:absolute;top:18px;left:calc(50% + 21px);right:calc(-50% + 21px);height:2px;background:var(--line2)}
+.pnode.done .c{border-color:var(--green);color:var(--green)}
+.pnode.done:not(:last-child):after{background:linear-gradient(90deg,var(--green),var(--line2))}
+.pnode.hit .c{border-color:var(--red);color:var(--red);box-shadow:0 0 16px rgba(255,77,94,.45)}
+.pnode.warn .c{border-color:var(--amber);color:var(--amber)}
+.pnode.active .c{border-color:var(--blue);color:var(--blue);animation:pulse 1.2s infinite}
+.pnode b{display:block;font-size:12.5px}
+.pnode span{font-size:11.5px;color:var(--mute)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(90,162,255,.5)}70%{box-shadow:0 0 0 12px rgba(90,162,255,0)}100%{box-shadow:0 0 0 0 rgba(90,162,255,0)}}
+
+.vtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:4px 0 16px;position:sticky;top:-24px;background:var(--bg);z-index:3;padding-top:8px}
+.vtabs button{background:none;border:0;padding:9px 14px;color:var(--mute);font-weight:550;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:7px;align-items:center}
+.vtabs button:hover{color:var(--text)}
+.vtabs button.on{color:var(--text);border-bottom-color:var(--green)}
+.vtabs .n{font-size:11px;background:var(--panel3);color:var(--mute);border-radius:99px;padding:0 7px}
+.vtabs .n.red{background:rgba(255,77,94,.18);color:var(--red)}
+
+.proof{border:1px solid rgba(255,77,94,.42);background:linear-gradient(180deg,rgba(255,77,94,.1),rgba(255,77,94,.02));border-radius:var(--r);padding:17px 20px;margin-bottom:16px}
+.proof h2{color:var(--red);margin:0 0 10px;font-size:12px;letter-spacing:1.3px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.canaries{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px}
+.canary{font-family:var(--mono);font-size:11.5px;padding:3px 8px;border-radius:6px;background:rgba(255,77,94,.16);color:#ffb3bb}
+.why{margin:0;padding-left:18px;color:#c7cedb}
+.why li{margin:3px 0}
+
+.chain{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:4px 2px 8px}
+.step{min-width:170px;max-width:230px;flex:1;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px;position:relative}
+.step .sg{font-size:10px;letter-spacing:1px;text-transform:uppercase;font-weight:700;display:flex;align-items:center;gap:6px}
+.step .sg i{width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px}
+.step b{display:block;font-size:13px;margin:6px 0 4px;line-height:1.35}
+.step .o{font-family:var(--mono);font-size:10.5px;color:var(--dim);word-break:break-all}
+.step .canaries{margin:6px 0 0}
+.arrow{flex:none;width:30px;display:flex;align-items:center;justify-content:center;color:var(--line2)}
+.st-trigger .sg{color:var(--blue)}.st-trigger .sg i{background:rgba(90,162,255,.15)}
+.st-access .sg{color:var(--amber)}.st-access .sg i{background:rgba(255,194,61,.15)}
+.st-execute .sg{color:var(--violet)}.st-execute .sg i{background:rgba(169,139,255,.15)}
+.st-persist .sg{color:var(--orange)}.st-persist .sg i{background:rgba(255,138,61,.15)}
+.st-c2 .sg{color:var(--cyan)}.st-c2 .sg i{background:rgba(63,214,232,.13)}
+.st-exfil{border-color:rgba(255,77,94,.45);background:rgba(255,77,94,.06)}
+.st-exfil .sg{color:var(--red)}.st-exfil .sg i{background:rgba(255,77,94,.18)}
+.st-static .sg{color:var(--mute)}.st-static .sg i{background:var(--panel3)}
+
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.filters button{background:var(--bg2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:11.5px;color:var(--mute);text-transform:none;letter-spacing:0}
+.filters button.on{color:var(--text);border-color:var(--line2);background:var(--panel3)}
+.f{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--bg2);overflow:hidden}
+.f summary{list-style:none;display:grid;grid-template-columns:84px 1fr auto;gap:12px;align-items:center;padding:11px 14px;cursor:pointer}
+.f summary::-webkit-details-marker{display:none}
+.f summary:hover{background:rgba(255,255,255,.015)}
+.f[open] summary{border-bottom:1px solid var(--line)}
+.sev{font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;padding:3px 0;border-radius:6px;text-align:center;color:#090b10}
+.s-critical{background:var(--red)}.s-high{background:var(--orange)}.s-medium{background:var(--amber)}.s-low{background:var(--blue)}.s-info{background:#6b7489}
+.ft b{font-weight:600}
+.ft .r{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+.stage{font-size:10.5px;padding:2px 7px;border-radius:6px;font-family:var(--mono)}
+.st-dynamic{background:rgba(169,139,255,.14);color:var(--violet)}
+.st-static{background:rgba(63,214,232,.12);color:var(--cyan)}
+.st-metadata{background:rgba(133,144,166,.14);color:var(--mute)}
+.fb{padding:12px 14px;display:grid;gap:10px}
+.kv{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
+.kv code{color:#a9c6ff}
+pre{margin:0;white-space:pre-wrap;word-break:break-all;font:12px/1.55 var(--mono);color:#c4cde0;background:#05070a;border:1px solid var(--line);border-radius:9px;padding:10px 12px;max-height:260px;overflow:auto}
+.src{background:#05070a;border:1px solid var(--line);border-radius:9px;overflow:auto;font:12px/1.6 var(--mono)}
+.src .fh{padding:6px 12px;border-bottom:1px solid var(--line);color:var(--mute);font-size:11.5px;display:flex;justify-content:space-between}
+.src .ln{display:grid;grid-template-columns:48px 1fr;white-space:pre}
+.src .ln span:first-child{color:var(--dim);text-align:right;padding-right:12px;user-select:none;border-right:1px solid var(--line)}
+.src .ln span:last-child{padding-left:12px;color:#c4cde0}
+.src .ln.hl{background:rgba(255,77,94,.12)}
+.src .ln.hl span:first-child{color:var(--red);border-right-color:var(--red)}
+.att{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:6px;background:#192131;color:#b9c6de}
+
+.matrix{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tac{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.tac .h{font-size:10.5px;text-transform:uppercase;letter-spacing:1px;color:var(--mute);margin-bottom:8px}
+.tech{font-size:12px;padding:6px 8px;border-radius:8px;margin-bottom:5px;background:rgba(255,77,94,.1);border:1px solid rgba(255,77,94,.26)}
+.tech.mild{background:rgba(255,194,61,.07);border-color:rgba(255,194,61,.22)}
+.tech code{font-size:10.5px;color:var(--mute);display:block}
+
+.trace{font-family:var(--mono);font-size:12px;max-height:520px;overflow:auto;border-left:2px solid var(--line2);margin-left:6px}
+.ev{position:relative;padding:7px 10px 7px 18px}
+.ev:before{content:"";position:absolute;left:-6px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--dim)}
+.ev.net:before{border-color:var(--blue)}.ev.file:before{border-color:var(--amber)}.ev.proc:before{border-color:var(--orange)}
+.ev.code:before{border-color:var(--violet)}.ev.hit:before{background:var(--red);border-color:var(--red);box-shadow:0 0 10px var(--red)}
+.ev .l{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ev .t{color:var(--dim);min-width:52px}
+.ev .k{color:var(--amber)}
+.ev .o{color:var(--mute)}
+.ev .d{color:#b8c2d6;word-break:break-all;margin-top:2px}
+.ev .hb{background:var(--red);color:#000;font-weight:800;padding:0 6px;border-radius:4px;font-size:10.5px}
+.ev.hit{background:rgba(255,77,94,.06);border-radius:8px}
+
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--mute);font-weight:500;font-size:11.5px;padding:8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:rgba(255,255,255,.02)}
+.tbl tr.wrong td{background:rgba(255,77,94,.07)}
+.tbl code{word-break:break-all}
+.copy{background:var(--panel3);border:0;border-radius:6px;font-size:11px;padding:3px 8px;color:var(--mute)}
+.copy:hover{color:var(--text)}
+.yara{position:relative}
+.yara pre{max-height:380px;color:#d6dcea}
+.yara .copy{position:absolute;right:10px;top:10px}
+.y-k{color:var(--violet)}.y-s{color:#9ee6a0}.y-v{color:var(--amber)}.y-c{color:var(--dim)}
+
+/* ---------- diff ---------- */
+.dvs{display:grid;grid-template-columns:1fr auto 1fr;gap:16px;align-items:center}
+.side{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.side .v{font-size:20px;font-weight:800}
+.side .l{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:1px}
+.bigarrow{font-size:26px;color:var(--dim)}
+.assess{border-radius:var(--r);padding:16px 20px;margin-bottom:16px;font-weight:600;display:flex;gap:12px;align-items:flex-start}
+.assess.bad{background:linear-gradient(180deg,rgba(255,77,94,.13),rgba(255,77,94,.03));border:1px solid rgba(255,77,94,.45);color:#ffd0d5}
+.assess.warn{background:rgba(255,194,61,.07);border:1px solid rgba(255,194,61,.35);color:#ffe7b0}
+.assess.ok{background:rgba(39,215,150,.06);border:1px solid rgba(39,215,150,.3);color:#c9f5e3}
+.patch{margin-bottom:12px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.patch .ph{display:flex;gap:10px;align-items:center;padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--line);font:12px var(--mono)}
+.patch .ph .st{font-size:10px;text-transform:uppercase;letter-spacing:.8px;border-radius:5px;padding:1px 6px;font-family:inherit}
+.patch .ph .added{background:rgba(39,215,150,.13);color:var(--green)}
+.patch .ph .modified{background:rgba(90,162,255,.13);color:var(--blue)}
+.patch .ph .flag{background:rgba(255,77,94,.18);color:var(--red)}
+.patch .body{font:12px/1.55 var(--mono);max-height:340px;overflow:auto;background:#05070a}
+.patch .body div{white-space:pre;padding:0 12px}
+.patch .body .a{background:rgba(39,215,150,.09);color:#aef0cf}
+.patch .body .d{background:rgba(255,77,94,.09);color:#ffbcc3}
+.patch .body .h{color:var(--blue);background:rgba(90,162,255,.06)}
+.patch .body .m{color:var(--dim)}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchip{font:11.5px var(--mono);padding:3px 8px;border-radius:6px;background:var(--bg2);border:1px solid var(--line)}
+.fchip.added{border-color:rgba(39,215,150,.35);color:var(--green)}
+.fchip.removed{border-color:rgba(255,77,94,.35);color:var(--red)}
+.fchip.modified{border-color:rgba(90,162,255,.35);color:var(--blue)}
+
+/* ---------- misc ---------- */
+.loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;color:var(--mute);gap:14px}
+.spin{width:36px;height:36px;border-radius:50%;border:3px solid var(--line2);border-top-color:var(--green);animation:sp .9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:10px;z-index:50}
+.toast{background:var(--panel2);border:1px solid var(--line2);border-left:4px solid var(--blue);border-radius:10px;padding:11px 14px;min-width:270px;max-width:360px;
+  box-shadow:0 14px 40px -12px rgba(0,0,0,.7);cursor:pointer;animation:tin .25s ease-out;font-size:13px}
+.toast b{display:block}
+.toast span{color:var(--mute);font-size:12px}
+.toast.MALICIOUS{border-left-color:var(--red)}.toast.SUSPICIOUS{border-left-color:var(--amber)}.toast.CLEAN{border-left-color:var(--green)}
+@keyframes tin{from{transform:translateY(12px);opacity:0}}
+.fade{animation:fd .25s ease-out}
+@keyframes fd{from{opacity:0;transform:translateY(4px)}}
+@media (max-width:1180px){.stats{grid-template-columns:repeat(3,1fr)}.grid3{grid-template-columns:1fr 1fr}}
+@media (max-width:980px){body{overflow:auto}.wrap{grid-template-columns:1fr;height:auto}aside{border-right:0}main{overflow:visible}
+  .stats,.flow,.grid2,.grid3{grid-template-columns:1fr 1fr}.dhead{grid-template-columns:1fr}.dvs{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo" id="home" title="Dashboard (Esc)">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#27d796" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/><path d="M8.5 12.5 11 15l4.5-5"/></svg>
+    <span>Supply<b>Trace</b></span>
+  </div>
+  <div class="crumb" id="crumb"></div>
+  <div class="spacer"></div>
+  <div class="pill" id="activity" hidden><span class="dot run"></span><span id="acttext"></span></div>
+  <div class="pill"><span class="dot" id="nsdot"></span><span id="nstext">sandbox…</span></div>
+  <div class="pill" title="Scan history is saved to disk"><span class="dot ok"></span><span id="ver">v—</span></div>
+</div>
+
+<div class="wrap">
+  <aside>
+    <div class="sec">
+      <div class="h3">New analysis</div>
+      <div class="tabs" id="tabs">
+        <button data-t="upload" class="on" title="Upload an archive"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Upload</button>
+        <button data-t="pypi" title="Scan from PyPI"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8l-9-5-9 5v8l9 5 9-5zM3.3 7 12 12l8.7-5M12 22V12"/></svg>PyPI</button>
+        <button data-t="bulk" title="Scan a requirements file"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Bulk</button>
+        <button data-t="diff" title="Compare two releases"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3v12M18 9v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 6h6a6 6 0 0 1 6 6"/></svg>Diff</button>
+        <button data-t="lab" title="Demo lab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/></svg>Lab</button>
+      </div>
+
+      <div data-p="upload">
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept=".zip,.whl,.tar.gz,.tgz" hidden>
+          <b>Drop a package archive</b> or click to browse
+          <small>.tar.gz · .whl · .zip, up to 80 MB</small>
+        </label>
+      </div>
+      <div data-p="pypi" hidden>
+        <input class="field" id="pypi" placeholder="package or package==1.2.3" autocomplete="off" spellcheck="false">
+        <div class="note">Fetched via the PyPI JSON API and extracted safely. Never built by pip on the host.</div>
+      </div>
+      <div data-p="bulk" hidden>
+        <textarea class="field" id="reqs" spellcheck="false" placeholder="# paste requirements.txt&#10;requests==2.32.3&#10;flask&#10;numpy==2.1.0"></textarea>
+        <div class="note">Every pinned or unpinned line becomes a PyPI scan (max 100).</div>
+      </div>
+      <div data-p="diff" hidden>
+        <div class="seg" id="dmode"><button data-m="lab" class="on">Lab samples</button><button data-m="pypi">PyPI versions</button></div>
+        <div id="dlab">
+          <div class="lbl">Baseline (A)</div><select class="field" id="da"></select>
+          <div class="vs">compared with</div>
+          <div class="lbl">Candidate (B)</div><select class="field" id="db"></select>
+        </div>
+        <div id="dpypi" hidden>
+          <div class="lbl">Baseline (A)</div><input class="field" id="pa" placeholder="requests==2.31.0" spellcheck="false">
+          <div class="vs">compared with</div>
+          <div class="lbl">Candidate (B)</div><input class="field" id="pb" placeholder="requests==2.32.3" spellcheck="false">
+        </div>
+      </div>
+      <div data-p="lab" hidden>
+        <select class="field" id="sample"></select>
+        <div class="note" id="labnote">Defanged attack simulations and deliberately tricky benign packages.</div>
+      </div>
+
+      <label class="switch"><input type="checkbox" id="dyn" checked><i></i>Honeytoken detonation sandbox</label>
+      <button class="btn" id="go" hidden>Scan package</button>
+      <button class="btn ghost" id="bench" hidden>Run full benchmark (17 samples)</button>
+      <div class="err" id="err"></div>
+    </div>
+
+    <div class="hist">
+      <div class="h3">History <span class="spacer"></span><button class="link" id="clear">Clear all</button></div>
+      <div class="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="field" id="q" placeholder="Search packages" autocomplete="off"><span class="kbd">/</span>
+      </div>
+      <div class="chips" id="vchips">
+        <button data-v="" class="on">All</button><button data-v="MALICIOUS">Malicious</button><button data-v="SUSPICIOUS">Suspicious</button><button data-v="CLEAN">Clean</button>
+      </div>
+      <div id="jobs"></div>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const post = (path, body) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+
+const TACTIC = {"T1195.001":"Initial Access","T1036":"Defense Evasion","T1027":"Defense Evasion","T1140":"Defense Evasion",
+  "T1059":"Execution","T1059.004":"Execution","T1059.006":"Execution","T1546.004":"Persistence","T1053.003":"Persistence",
+  "T1552":"Credential Access","T1552.001":"Credential Access","T1555":"Credential Access","T1082":"Discovery",
+  "T1071.001":"Command & Control","T1105":"Command & Control","T1571":"Command & Control","T1041":"Exfiltration","T1567":"Exfiltration"};
+const TNAME = {"T1195.001":"Compromise Software Dependencies","T1036":"Masquerading","T1027":"Obfuscated Files or Information",
+  "T1140":"Deobfuscate/Decode","T1059":"Command & Scripting Interpreter","T1059.004":"Unix Shell","T1059.006":"Python",
+  "T1546.004":"Unix Shell Config Modification","T1053.003":"Cron","T1552":"Unsecured Credentials","T1552.001":"Credentials In Files",
+  "T1555":"Credentials from Password Stores","T1082":"System Information Discovery","T1071.001":"Web Protocols",
+  "T1105":"Ingress Tool Transfer","T1571":"Non-Standard Port","T1041":"Exfiltration Over C2 Channel","T1567":"Exfiltration Over Web Service"};
+const TAC_ORDER = ["Initial Access","Execution","Persistence","Defense Evasion","Credential Access","Discovery","Command & Control","Exfiltration"];
+const STAGES = ["fetching","static","sandbox","verdict"];
+const STAGE_TXT = {queued:"Queued…",fetching:"Acquiring package safely…",static:"Running taint analysis…",sandbox:"Detonating in honeytoken sandbox…",
+  verdict:"Correlating evidence…","scanning A":"Analysing baseline release (A)…","scanning B":"Analysing candidate release (B)…",diffing:"Diffing code and behaviour…"};
+const CHAIN_ICON = {trigger:"▶",access:"⚿",execute:"⚙",persist:"⟳",c2:"⇄",exfil:"⇪",static:"≡"};
+const ICON = {
+  scan:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/></svg>',
+  diff:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7"/></svg>',
+  batch:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>'};
+
+const S = {tab:"upload", dmode:"lab", jobs:[], q:"", verdict:"", route:{view:"dash"}, detail:null, sub:"overview",
+           filter:"all", traceAll:false, prev:{}, samples:[], stats:null, diffSide:null};
+
+/* ================= sidebar ================= */
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  S.tab = b.dataset.t;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("[data-p]").forEach(p => p.hidden = p.dataset.p !== S.tab);
+  $("#go").hidden = S.tab === "upload";
+  $("#go").textContent = {pypi:"Scan package", bulk:"Scan dependencies", diff:"Compare releases", lab:"Scan sample"}[S.tab] || "";
+  $("#bench").hidden = S.tab !== "lab";
+  $("#err").textContent = "";
+});
+document.querySelectorAll("#dmode button").forEach(b => b.onclick = () => {
+  S.dmode = b.dataset.m;
+  document.querySelectorAll("#dmode button").forEach(x => x.classList.toggle("on", x === b));
+  $("#dlab").hidden = S.dmode !== "lab"; $("#dpypi").hidden = S.dmode !== "pypi";
+});
+const drop = $("#drop");
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => {ev.preventDefault(); drop.classList.add("over")}));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => {ev.preventDefault(); drop.classList.remove("over")}));
+drop.addEventListener("drop", ev => ev.dataTransfer.files[0] && upload(ev.dataTransfer.files[0]));
+$("#file").onchange = e => e.target.files[0] && upload(e.target.files[0]);
+
+async function upload(file) {
+  $("#err").textContent = "";
+  try {
+    const j = await api("/api/upload", {method:"POST", body:file, headers:{"X-Filename":file.name, "X-Dynamic":$("#dyn").checked ? "1" : "0"}});
+    go(`#/job/${j.id}`); refreshJobs();
+  } catch (e) { $("#err").textContent = e.message; }
+  $("#file").value = "";
+}
+
+$("#go").onclick = async () => {
+  $("#err").textContent = "";
+  const dynamic = $("#dyn").checked;
+  try {
+    if (S.tab === "pypi") {
+      const v = $("#pypi").value.trim(); if (!v) return;
+      const j = await post("/api/scan", {pypi:v, dynamic}); go(`#/job/${j.id}`);
+    } else if (S.tab === "lab") {
+      const j = await post("/api/scan", {sample:$("#sample").value, dynamic}); go(`#/job/${j.id}`);
+    } else if (S.tab === "bulk") {
+      const j = await post("/api/batch", {requirements:$("#reqs").value, dynamic}); go(`#/batch/${j.batch}`);
+    } else if (S.tab === "diff") {
+      const body = S.dmode === "lab" ? {a:{sample:$("#da").value}, b:{sample:$("#db").value}}
+                                     : {a:{pypi:$("#pa").value.trim()}, b:{pypi:$("#pb").value.trim()}};
+      body.dynamic = dynamic;
+      const j = await post("/api/diff", body); go(`#/job/${j.id}`);
+    }
+    refreshJobs();
+  } catch (e) { $("#err").textContent = e.message; }
+};
+$("#pypi").addEventListener("keydown", e => e.key === "Enter" && $("#go").click());
+$("#bench").onclick = async () => {
+  try { const j = await api("/api/benchmark", {method:"POST"}); go(`#/batch/${j.batch}`); refreshJobs(); }
+  catch (e) { $("#err").textContent = e.message; }
+};
+$("#q").oninput = e => { S.q = e.target.value.toLowerCase(); renderJobs(); };
+document.querySelectorAll("#vchips button").forEach(b => b.onclick = () => {
+  S.verdict = b.dataset.v; document.querySelectorAll("#vchips button").forEach(x => x.classList.toggle("on", x === b)); renderJobs();
+});
+$("#clear").onclick = async () => {
+  if (!confirm("Delete all finished scans from history? This cannot be undone.")) return;
+  await api("/api/jobs", {method:"DELETE"}); go("#/"); refreshJobs();
+};
+$("#home").onclick = () => go("#/");
+
+/* ================= history ================= */
+function visibleJobs() {
+  // collapse batches into one row
+  const rows = [], batches = {};
+  for (const j of S.jobs) {
+    if (j.batch) {
+      if (!batches[j.batch]) { batches[j.batch] = {batch:j.batch, items:[], created:j.created}; rows.push(batches[j.batch]); }
+      batches[j.batch].items.push(j);
+    } else rows.push(j);
+  }
+  return rows.filter(r => {
+    if (r.batch) {
+      const name = r.items.some(i => /\((malicious|benign|heldout)\)$/.test(i.label)) ? "benchmark" : "dependencies";
+      if (S.q && !name.includes(S.q) && !r.items.some(i => (i.package || i.label).toLowerCase().includes(S.q))) return false;
+      if (S.verdict && !r.items.some(i => i.verdict === S.verdict)) return false;
+      return true;
+    }
+    if (S.q && !(r.package || r.label).toLowerCase().includes(S.q) && !r.label.toLowerCase().includes(S.q)) return false;
+    if (S.verdict && r.verdict !== S.verdict) return false;
+    return true;
+  });
+}
+function badgeFor(j) {
+  return j.status === "done" ? `<span class="badge b-${j.verdict}">${j.verdict}</span>`
+       : j.status === "error" ? `<span class="badge b-error">ERROR</span>`
+       : `<span class="badge b-run">${esc(j.stage).toUpperCase()}…</span>`;
+}
+function renderJobs() {
+  const el = $("#jobs"), rows = visibleJobs();
+  if (!rows.length) { el.innerHTML = `<div class="empty">${S.jobs.length ? "No matches." : "No scans yet. Try the Lab tab."}</div>`; return; }
+  const r = S.route;
+  el.innerHTML = rows.map(x => {
+    if (x.batch) {
+      const done = x.items.filter(i => i.status === "done");
+      const bench = x.items.some(i => /\((malicious|benign|heldout)\)$/.test(i.label));
+      const worst = ["MALICIOUS","SUSPICIOUS","CLEAN"].find(v => done.some(i => i.verdict === v));
+      const b = done.length < x.items.length ? `<span class="badge b-run">${done.length}/${x.items.length}</span>`
+              : worst ? `<span class="badge b-${worst}">${done.filter(i => i.verdict === worst).length} ${{MALICIOUS:"MAL",SUSPICIOUS:"SUS",CLEAN:"CLEAN"}[worst]}</span>` : "";
+      return `<div class="job ${r.view === "batch" && r.id === x.batch ? "sel" : ""}" data-go="#/batch/${x.batch}">
+        <div class="ic">${ICON.batch}</div><div class="n">${bench ? "Benchmark run" : "Dependency scan"}</div>${b}
+        <div class="s">${x.items.length} packages · ${new Date(x.created*1000).toLocaleTimeString()}</div></div>`;
+    }
+    const sub = x.status === "done" ? `${esc(x.version)} · risk ${x.risk} · ${x.duration}s`
+              : esc(x.error || (x.kind === "diff" ? "release comparison" : x.dynamic ? "static + sandbox" : "static only"));
+    return `<div class="job ${r.view === "job" && r.id === x.id ? "sel" : ""}" data-go="#/job/${x.id}">
+      <div class="ic">${ICON[x.kind] || ICON.scan}</div><div class="n">${esc(x.package || x.label)}</div>${badgeFor(x)}
+      <div class="s">${sub}</div>${x.status === "done" || x.status === "error" ? `<button class="del" data-del="${x.id}" title="Delete">×</button>` : ""}</div>`;
+  }).join("");
+  el.querySelectorAll("[data-go]").forEach(n => n.onclick = e => { if (!e.target.dataset.del) go(n.dataset.go); });
+  el.querySelectorAll("[data-del]").forEach(n => n.onclick = async e => {
+    e.stopPropagation(); await api(`/api/jobs/${n.dataset.del}`, {method:"DELETE"});
+    if (S.route.id === n.dataset.del) go("#/"); refreshJobs();
+  });
+}
+
+async function refreshJobs() {
+  let jobs; try { jobs = await api("/api/jobs"); } catch { return; }
+  for (const j of jobs) {
+    const p = S.prev[j.id];
+    if (p && p !== "done" && j.status === "done" && !j.batch) toast(j);
+    S.prev[j.id] = j.status;
+  }
+  const finishedBatch = jobs.some(j => j.batch && S.prev[j.id] === "done");
+  S.jobs = jobs; renderJobs();
+  const active = jobs.filter(j => j.status === "queued" || j.status === "running").length;
+  $("#activity").hidden = !active; $("#acttext").textContent = `${active} running`;
+  if (S.route.view === "batch") renderBatch();
+  if (S.route.view === "dash") loadStats();
+}
+
+function toast(j) {
+  const t = document.createElement("div");
+  t.className = `toast ${j.verdict}`;
+  t.innerHTML = `<b>${esc(j.package || j.label)} · ${esc(j.verdict)}</b><span>${j.kind === "diff" ? "Release comparison" : "Scan"} finished · risk ${j.risk}/100</span>`;
+  t.onclick = () => { go(`#/job/${j.id}`); t.remove(); };
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), 6000);
+}
+
+/* ================= router ================= */
+function go(h) { if (location.hash === h) route(); else location.hash = h; }
+window.addEventListener("hashchange", route);
+async function route() {
+  const h = location.hash;
+  let m;
+  if ((m = h.match(/^#\/job\/([0-9a-f]{10})$/))) {
+    if (S.route.id !== m[1]) { S.sub = "overview"; S.filter = "all"; S.traceAll = false; S.diffSide = null; }
+    S.route = {view:"job", id:m[1]}; S.detail = null;
+    $("#main").innerHTML = `<div class="loading"><div class="spin"></div></div>`;
+    await loadDetail();
+  } else if ((m = h.match(/^#\/batch\/([0-9a-f]{8})$/))) {
+    S.route = {view:"batch", id:m[1]}; renderBatch();
+  } else { S.route = {view:"dash"}; renderDash(); loadStats(); }
+  renderJobs(); crumb();
+}
+function crumb() {
+  const r = S.route, el = $("#crumb");
+  if (r.view === "dash") { el.innerHTML = "<span>/ Dashboard</span>"; return; }
+  if (r.view === "batch") { el.innerHTML = "<span>/ Batch analysis</span>"; return; }
+  const d = S.detail;
+  el.innerHTML = `<span>/ ${d ? esc(d.kind === "diff" ? "Release diff" : "Scan") : ""} ${d ? "· " + esc(d.package || d.label) : ""}</span>`;
+}
+
+async function loadDetail() {
+  if (S.route.view !== "job") return;
+  try { S.detail = await api(`/api/jobs/${S.route.id}`); } catch { $("#main").innerHTML = `<div class="card"><h2>Not found</h2><div class="sub">This scan no longer exists.</div></div>`; return; }
+  crumb(); renderJob();
+}
+
+/* ================= dashboard ================= */
+async function loadStats() { try { S.stats = await api("/api/stats"); if (S.route.view === "dash") renderDash(); } catch {} }
+function donut(v) {
+  const parts = [["MALICIOUS","var(--red)"],["SUSPICIOUS","var(--amber)"],["CLEAN","var(--green)"]];
+  const tot = parts.reduce((a,[k]) => a + (v[k]||0), 0);
+  const R = 46, C = 2*Math.PI*R; let off = 0;
+  const arcs = tot ? parts.map(([k,c]) => { const len = C*(v[k]||0)/tot; const s = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${c}" stroke-width="14" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off}"/>`; off += len; return s; }).join("")
+                  : `<circle cx="60" cy="60" r="${R}" fill="none" stroke="#1c2533" stroke-width="14"/>`;
+  return `<div class="donut"><svg width="120" height="120" style="transform:rotate(-90deg)">${arcs}</svg>
+    <div class="legend">${parts.map(([k,c]) => `<div><i style="background:${c}"></i>${k.toLowerCase()}<b>${v[k]||0}</b></div>`).join("")}
+    <div style="border-top:1px solid var(--line);padding-top:6px"><i style="background:var(--blue)"></i>total<b>${tot}</b></div></div></div>`;
+}
+function renderDash() {
+  const st = S.stats || {total:0, verdicts:{}, techniques:[], rules:[], canaries:[], iocs:[], secrets_stolen:0, avg_duration:0};
+  const v = st.verdicts, maxT = Math.max(1, ...st.techniques.map(t => t[1]));
+  $("#main").innerHTML = `<div class="fade">
+  <div class="hero"><div><h1>Supply-chain threat console</h1>
+    <div class="sub">Static taint analysis finds what a package <i>could</i> do; the honeytoken sandbox proves what it <i>actually</i> does.
+    A package is only called <b style="color:var(--red)">MALICIOUS</b> with runtime proof.</div></div>
+    <div class="cta"><button class="btn sm ghost" id="d-demo">Run demo attack</button><button class="btn sm ghost" id="d-diff">Diff a compromised release</button><button class="btn sm" id="d-bench">Run benchmark</button></div></div>
+  <div class="stats">
+    <div class="stat" style="color:var(--blue)"><div class="k">Packages analysed</div><div class="v" style="color:var(--text)">${st.total}</div><div class="x">avg ${st.avg_duration}s per scan</div></div>
+    <div class="stat" style="color:var(--red)"><div class="k">Malicious · proven</div><div class="v">${v.MALICIOUS||0}</div><div class="x">runtime evidence</div></div>
+    <div class="stat" style="color:var(--amber)"><div class="k">Suspicious</div><div class="v">${v.SUSPICIOUS||0}</div><div class="x">needs review</div></div>
+    <div class="stat" style="color:var(--green)"><div class="k">Clean</div><div class="v">${v.CLEAN||0}</div><div class="x">no evidence</div></div>
+    <div class="stat" style="color:var(--violet)"><div class="k">Secrets intercepted</div><div class="v">${st.secrets_stolen}</div><div class="x">canaries caught leaving</div></div>
+  </div>
+  <div class="grid3" style="margin-bottom:16px">
+    <div class="card"><div class="ch">Verdict distribution</div>${donut(v)}</div>
+    <div class="card"><div class="ch">Top ATT&amp;CK techniques</div>
+      ${st.techniques.length ? `<div class="bars">${st.techniques.slice(0,6).map(([t,n]) => `<div class="b"><div class="t"><code>${esc(t)}</code>${esc(TNAME[t]||t)}</div><div class="n">${n}</div><div class="bar"><i style="width:${100*n/maxT}%"></i></div></div>`).join("")}</div>`
+        : '<div class="empty">No flagged packages yet.</div>'}</div>
+    <div class="card"><div class="ch">Intercepted credentials</div>
+      ${st.canaries.length ? `<div class="canaries">${st.canaries.map(([c,n]) => `<span class="canary">${esc(c)} ×${n}</span>`).join("")}</div>
+      <div class="note">Fake credentials planted in the sandbox and observed leaving it, in any encoding.</div>` : '<div class="empty">None yet. Detonate a sample from the Lab.</div>'}</div>
+  </div>
+  <div class="grid2" style="margin-bottom:16px">
+    <div class="card"><div class="ch">IOC feed <span class="cnt">${st.iocs.length} indicators</span></div>
+      ${st.iocs.length ? `<div class="feed">${st.iocs.map(i => `<div class="i" data-go="#/job/${i.job}"><span class="tt">${esc(i.type)}</span><code>${esc(i.value)}</code><span class="badge b-${i.verdict}">${esc(i.package)}</span></div>`).join("")}</div>`
+        : '<div class="empty">Indicators from flagged packages appear here.</div>'}</div>
+    <div class="card"><div class="ch">Most-triggered high-severity rules</div>
+      ${st.rules.length ? `<table class="tbl">${st.rules.map(([r,n]) => `<tr><td><code>${esc(r)}</code></td><td style="text-align:right;color:var(--mute)">${n}</td></tr>`).join("")}</table>`
+        : '<div class="empty">No high-severity detections yet.</div>'}</div>
+  </div>
+  <div class="card"><div class="ch">How a verdict is earned</div>
+    <div class="flow">
+      <div class="fstep"><span class="i">01 · METADATA</span><b>Typosquat check</b><p>Damerau-Levenshtein, keyboard adjacency and combosquats against popular packages.</p></div>
+      <div class="fstep"><span class="i">02 · STATIC</span><b>Taint analysis</b><p>Source → transform → sink chains in the AST, function summaries, stage-2 deobfuscation.</p></div>
+      <div class="fstep"><span class="i">03 · DETONATION</span><b>Honeytoken sandbox</b><p>Network namespace, irremovable audit hook, protocol sinkhole, TLS downgrade, planted canaries.</p></div>
+      <div class="fstep"><span class="i">04 · VERDICT</span><b>Evidence gate</b><p>MALICIOUS only if canaries leave, a dropper spawns, or persistence is written.</p></div>
+    </div></div></div>`;
+  $("#main").querySelectorAll("[data-go]").forEach(n => n.onclick = () => go(n.dataset.go));
+  $("#d-demo").onclick = async () => { const j = await post("/api/scan", {sample:"malicious/colouramaa", dynamic:true}); go(`#/job/${j.id}`); refreshJobs(); };
+  $("#d-diff").onclick = async () => { const j = await post("/api/diff", {a:{sample:"versions/colorkit-1.4.0"}, b:{sample:"versions/colorkit-1.4.1"}, dynamic:true}); go(`#/job/${j.id}`); refreshJobs(); };
+  $("#d-bench").onclick = () => $("#bench").click();
+}
+
+/* ================= job view ================= */
+function ring(score, verdict) {
+  const col = {MALICIOUS:"var(--red)",SUSPICIOUS:"var(--amber)",CLEAN:"var(--green)"}[verdict] || "var(--blue)";
+  const C = 2*Math.PI*46, off = C*(1-score/100);
+  return `<div class="ring"><svg width="108" height="108"><circle cx="54" cy="54" r="46" stroke="#1c2533" stroke-width="10" fill="none"/>
+    <circle cx="54" cy="54" r="46" stroke="${col}" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}"/></svg>
+    <div class="num"><b>${score}</b><span>risk</span></div></div>`;
+}
+function pipeline(r, stage, dynamic) {
+  const f = r ? r.findings : [], idx = STAGES.indexOf(stage);
+  const cnt = st => f.filter(x => x.stage === st && x.severity !== "info").length;
+  const proven = f.some(x => ["ST-DYN-001","ST-DYN-002","ST-DYN-003"].includes(x.rule_id));
+  const nodes = [
+    ["1","Metadata", r ? (cnt("metadata") ? "name confusion" : "no squatting") : "", cnt("metadata") ? "warn" : ""],
+    ["2","Static taint", r ? `${cnt("static")} signals · ${r.files_scanned} files` : "", cnt("static") ? "warn" : ""],
+    ["3","Detonation", r ? (dynamic ? `${(r.dynamic_trace||[]).length} events` : "skipped") : "", proven ? "hit" : (cnt("dynamic") ? "warn" : "")],
+    ["4","Verdict", r ? r.verdict : "", r ? (r.verdict === "MALICIOUS" ? "hit" : r.verdict === "SUSPICIOUS" ? "warn" : "") : ""]];
+  return `<div class="pipe">${nodes.map(([n,t,s,cls],i) => {
+    const c = r ? `done ${cls}` : (i < idx ? "done" : i === idx ? "active" : "");
+    return `<div class="pnode ${c}"><div class="c">${r && cls === "hit" ? "!" : n}</div><b>${t}</b><span>${esc(s)}</span></div>`; }).join("")}</div>`;
+}
+
+function renderJob() {
+  const d = S.detail, m = $("#main");
+  if (!d) return;
+  if (d.status === "error") {
+    m.innerHTML = `<div class="card fade"><h2>Analysis failed</h2><pre>${esc(d.error)}</pre>
+      <div class="note">PyPI scans need internet access from this machine. Archives must be .tar.gz, .whl or .zip.</div></div>`; return;
+  }
+  if (!d.result) {
+    m.innerHTML = `<div class="card fade"><div class="pkg">${esc(d.label)}</div>${d.kind === "scan" ? pipeline(null, d.stage, d.dynamic) : ""}
+      <div class="loading"><div class="spin"></div><div>${esc(STAGE_TXT[d.stage] || d.stage)}</div></div></div>`; return;
+  }
+  if (d.kind === "diff" && !S.diffSide) return renderDiff(d);
+  const r = d.kind === "diff" ? d.result[S.diffSide] : d.result;
+  renderScan(r, d);
+}
+
+function renderScan(r, d) {
+  const m = $("#main");
+  const vcol = `b-${r.verdict}`;
+  const stolen = [...new Set((r.dynamic_trace||[]).flatMap(e => e.honeytokens || []))];
+  const ev = (r.dynamic_trace || []).filter(e => e.kind !== "phase.end" && !e.kind.startsWith("sandbox."));
+  const iocN = (r.iocs?.domains?.length||0) + (r.iocs?.ips?.length||0) + (r.iocs?.urls?.length||0);
+  const nf = r.findings.filter(f => f.severity !== "info").length;
+  const tabs = [["overview","Overview"],["findings","Findings",nf, r.findings.some(f => f.severity === "critical")],
+                ["attack","ATT&amp;CK"],["timeline","Sandbox timeline",ev.length],["intel","Threat intel",iocN + (r.yara ? 1 : 0)]];
+  const exp = d.kind === "diff" ? "" : `<div class="dl">
+      <a href="/api/jobs/${d.id}/report.html">HTML report</a><a href="/api/jobs/${d.id}/report.sarif">SARIF</a><a href="/api/jobs/${d.id}/report.json">JSON</a>
+      <span class="sep"></span><a href="/api/jobs/${d.id}/iocs.stix">STIX 2.1</a><a href="/api/jobs/${d.id}/iocs.csv">IOC CSV</a>${r.yara ? `<a href="/api/jobs/${d.id}/rule.yar">YARA rule</a>` : ""}</div>`;
+  m.innerHTML = `<div class="fade">
+  ${d.kind === "diff" ? `<button class="btn sm ghost" id="back" style="margin-bottom:14px">← Back to release diff</button>` : ""}
+  <div class="card">
+    <div class="dhead">${ring(r.risk_score, r.verdict)}
+      <div><div class="pkg">${esc(r.package)}<small>${esc(r.version)}</small></div>
+        <div class="meta"><span>${r.files_scanned} Python files</span><span>${r.duration_s}s</span>
+          <span>${d.dynamic ? (r.sandbox?.netns ? "kernel netns + audit hook" : "audit-hook isolation") : "static only"}</span>
+          ${r.hashes?.archive ? `<span title="${esc(r.hashes.archive)}">sha256 ${esc(r.hashes.archive.slice(0,12))}…</span>` : ""}</div>
+        ${exp}</div>
+      <div class="vbig ${vcol}">${r.verdict}<small>${r.verdict === "MALICIOUS" ? "runtime-proven" : r.verdict === "SUSPICIOUS" ? "needs review" : "no evidence"}</small></div>
+    </div>${pipeline(r, "done", d.dynamic)}</div>
+  <div class="vtabs">${tabs.map(([k,t,n,red]) => `<button data-sub="${k}" class="${S.sub===k?"on":""}">${t}${n ? `<span class="n ${red?"red":""}">${n}</span>` : ""}</button>`).join("")}</div>
+  <div id="subview"></div></div>`;
+  m.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { S.sub = b.dataset.sub; renderScan(r, d); });
+  const back = $("#back"); if (back) back.onclick = () => { S.diffSide = null; S.sub = "overview"; renderJob(); };
+  const sv = $("#subview");
+  ({overview:subOverview, findings:subFindings, attack:subAttack, timeline:subTimeline, intel:subIntel}[S.sub] || subOverview)(sv, r, d, stolen, ev);
+}
+
+function srcBlock(f) {
+  if (!f.context || !f.context.length) return "";
+  return `<div class="src"><div class="fh"><span>${esc(f.file)}</span><span>line ${f.line}</span></div>${f.context.map(([n,t]) =>
+    `<div class="ln ${n === f.line ? "hl" : ""}"><span>${n}</span><span>${esc(t) || " "}</span></div>`).join("")}</div>`;
+}
+function findingCard(f, open) {
+  return `<details class="f" ${open ? "open" : ""}>
+    <summary><span class="sev s-${f.severity}">${f.severity}</span>
+      <div class="ft"><b>${esc(f.title)}</b><div class="r">${esc(f.rule_id)} · ${esc(f.file || "package")}${f.line ? ":" + f.line : ""}</div></div>
+      <span class="stage st-${f.stage}">${f.stage}</span></summary>
+    <div class="fb"><div class="kv"><span>confidence <code>${Number(f.confidence).toFixed(2)}</code></span>
+      <span>runs at install/import <code>${f.install_time ? "yes" : "no"}</code></span>
+      <span>${f.attack.map(a => `<span class="att" title="${esc(TNAME[a]||a)}">${esc(a)}</span>`).join(" ")}</span></div>
+      ${srcBlock(f)}${f.evidence ? `<pre>${esc(f.evidence)}</pre>` : ""}</div></details>`;
+}
+
+function subOverview(el, r, d, stolen) {
+  const proof = r.findings.filter(f => ["ST-DYN-001","ST-DYN-002","ST-DYN-003"].includes(f.rule_id));
+  const chain = r.chain || [];
+  el.innerHTML = `
+  ${proof.length ? `<div class="proof"><h2>● Runtime proof</h2>
+    ${stolen.length ? `<div>Planted canary credentials observed leaving the sandbox:</div><div class="canaries">${stolen.map(t => `<span class="canary">${esc(t)}</span>`).join("")}</div>` : ""}
+    ${proof.slice(0,3).map(f => `<pre>${esc(f.evidence)}</pre>`).join('<div style="height:8px"></div>')}</div>` : ""}
+  ${chain.length ? `<div class="card"><h2>Attack chain <span class="cnt">${chain[0].stage === "static" ? "reconstructed from static analysis" : "reconstructed from sandbox evidence"}</span></h2>
+    <div class="chain">${chain.map((s,i) => `${i ? '<div class="arrow"><svg width="22" height="14" viewBox="0 0 22 14"><path d="M0 7h18M13 2l6 5-6 5" fill="none" stroke="currentColor" stroke-width="2"/></svg></div>' : ""}
+      <div class="step st-${esc(s.stage)}"><div class="sg"><i>${CHAIN_ICON[s.stage] || "•"}</i>${esc(s.stage)}</div><b>${esc(s.label)}</b>
+      ${s.origin ? `<div class="o">${esc(s.origin)}</div>` : ""}${s.canaries.length ? `<div class="canaries">${s.canaries.map(c => `<span class="canary">${esc(c)}</span>`).join("")}</div>` : ""}</div>`).join("")}</div></div>` : ""}
+  <div class="card"><h2>Analyst reasoning</h2><ul class="why">${r.reasoning.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>
+  <div class="card"><h2>Key findings <span class="cnt">top ${Math.min(3, r.findings.length)}</span><div class="filters"><button id="allf">View all findings →</button></div></h2>
+    ${r.findings.slice(0,3).map((f,i) => findingCard(f, i === 0)).join("") || '<div class="empty">No findings. Nothing suspicious was observed.</div>'}</div>`;
+  $("#allf").onclick = () => { S.sub = "findings"; renderScan(r, d); };
+}
+
+function subFindings(el, r, d) {
+  const sevs = ["critical","high","medium","low","info"];
+  const counts = Object.fromEntries(sevs.map(s => [s, r.findings.filter(f => f.severity === s).length]));
+  const shown = r.findings.filter(f => S.filter === "all" ? true : S.filter === "dynamic" ? f.stage === "dynamic" : S.filter === "static" ? f.stage === "static" : f.severity === S.filter);
+  el.innerHTML = `<div class="card"><h2>Findings <span class="cnt">${r.findings.length}</span><div class="filters">
+    <button data-f="all" class="${S.filter==="all"?"on":""}">All</button><button data-f="dynamic" class="${S.filter==="dynamic"?"on":""}">Sandbox</button>
+    <button data-f="static" class="${S.filter==="static"?"on":""}">Static</button>
+    ${sevs.filter(s => counts[s]).map(s => `<button data-f="${s}" class="${S.filter===s?"on":""}">${s} ${counts[s]}</button>`).join("")}</div></h2>
+    ${shown.map((f,i) => findingCard(f, i < 2 && f.severity !== "info")).join("") || '<div class="empty">No findings in this filter.</div>'}</div>`;
+  el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { S.filter = b.dataset.f; subFindings(el, r, d); });
+}
+
+function subAttack(el, r) {
+  const techs = {};
+  r.findings.forEach(f => f.attack.forEach(t => { const tac = TACTIC[t] || "Other";
+    (techs[tac] ||= {})[t] = Math.max(techs[tac][t] || 0, {critical:4,high:3,medium:2,low:1,info:0}[f.severity]); }));
+  const tacs = TAC_ORDER.concat(Object.keys(techs).filter(t => !TAC_ORDER.includes(t))).filter(t => techs[t]);
+  el.innerHTML = `<div class="card"><h2>MITRE ATT&amp;CK coverage <span class="cnt">${tacs.length} tactics · red = high/critical evidence</span></h2>
+    ${tacs.length ? `<div class="matrix">${tacs.map(t => `<div class="tac"><div class="h">${esc(t)}</div>${Object.entries(techs[t]).map(([id,s]) =>
+      `<div class="tech ${s < 3 ? "mild" : ""}">${esc(TNAME[id] || id)}<code>${esc(id)}</code></div>`).join("")}</div>`).join("")}</div>` : '<div class="empty">No techniques mapped.</div>'}</div>`;
+}
+
+function subTimeline(el, r, d, stolen, evAll) {
+  if (!d.dynamic) { el.innerHTML = '<div class="card"><div class="empty">Sandbox was disabled for this scan.</div></div>'; return; }
+  const ev = evAll.filter(e => S.traceAll || e.origin || e.honeytokens || /^(net\.|proc\.)/.test(e.kind));
+  const cls = k => k.startsWith("net") ? "net" : k.startsWith("file") ? "file" : k.startsWith("proc") ? "proc" : k.startsWith("code") ? "code" : "";
+  el.innerHTML = `<div class="card"><h2>Sandbox timeline <span class="cnt">${ev.length} of ${evAll.length} events</span>
+    <div class="filters"><button id="tall" class="${S.traceAll?"on":""}">${S.traceAll ? "Showing all events" : "Package-attributed only"}</button></div></h2>
+    ${r.sandbox?.phases ? `<div class="note" style="margin:-6px 0 12px">Phases: ${esc(r.sandbox.phases.join(" → "))} · canaries planted: ${esc((r.sandbox.honeytoken_names||[]).length)}</div>` : ""}
+    ${ev.length ? `<div class="trace">${ev.map(e => `<div class="ev ${cls(e.kind)} ${e.honeytokens ? "hit" : ""}">
+      <div class="l"><span class="t">${e.t != null ? "+" + Number(e.t).toFixed(2) + "s" : esc(e.phase)}</span><span class="k">${esc(e.kind)}</span><span class="o">${esc(e.origin || e.phase || "")}</span>
+      ${e.honeytokens ? `<span class="hb">CANARY: ${esc(e.honeytokens.join(", "))}</span>` : ""}</div>
+      ${e.data ? `<div class="d">${esc(String(e.data).slice(0, 500))}</div>` : ""}</div>`).join("")}</div>` : '<div class="empty">The package did nothing observable at install or import time.</div>'}</div>`;
+  $("#tall").onclick = () => { S.traceAll = !S.traceAll; subTimeline(el, r, d, stolen, evAll); };
+}
+
+function hlYara(y) {
+  return esc(y).replace(/^(\s*)(rule|meta|strings|condition)\b/gm, '$1<span class="y-k">$2</span>')
+    .replace(/(\$\w+)/g, '<span class="y-v">$1</span>').replace(/(&quot;.*?&quot;)/g, '<span class="y-s">$1</span>')
+    .replace(/\b(ascii|wide|nocase|any of|of|and|or|filesize)\b/g, '<span class="y-k">$1</span>');
+}
+function subIntel(el, r, d) {
+  const io = r.iocs || {}, rows = [];
+  (io.domains||[]).forEach(v => rows.push(["domain", v])); (io.ips||[]).forEach(v => rows.push(["ip", v])); (io.urls||[]).forEach(v => rows.push(["url", v]));
+  if (r.hashes?.archive) rows.push(["sha256", r.hashes.archive]);
+  const files = Object.entries(r.hashes?.files || {});
+  el.innerHTML = `
+  ${!io.malicious_context && rows.length ? `<div class="assess ok">Verdict is CLEAN: these are endpoints the package contacted, not confirmed indicators of compromise.</div>` : ""}
+  <div class="grid2" style="margin-bottom:16px">
+    <div class="card"><h2>Indicators <span class="cnt">${rows.length}</span><div class="filters">${d.kind !== "diff" ? `<a class="copy" href="/api/jobs/${d.id}/iocs.stix" style="text-decoration:none">STIX 2.1</a><a class="copy" href="/api/jobs/${d.id}/iocs.csv" style="text-decoration:none">CSV</a>` : ""}</div></h2>
+      ${rows.length ? `<table class="tbl">${rows.map(([t,v]) => `<tr><td style="width:70px"><span class="tt">${t}</span></td><td><code>${esc(v)}</code></td><td style="width:60px;text-align:right"><button class="copy" data-copy="${esc(v)}">copy</button></td></tr>`).join("")}</table>`
+        : '<div class="empty">No network indicators observed.</div>'}</div>
+    <div class="card"><h2>File inventory <span class="cnt">${files.length} files · SHA-256</span></h2>
+      ${files.length ? `<div style="max-height:300px;overflow:auto"><table class="tbl">${files.slice(0,200).map(([p,h]) => {
+        const flagged = r.findings.some(f => f.file === p && f.severity !== "info");
+        return `<tr><td><code style="color:${flagged ? "var(--red)" : "inherit"}">${esc(p)}</code></td><td><code style="color:var(--dim)" title="${esc(h)}">${esc(h.slice(0,16))}…</code></td></tr>`; }).join("")}</table></div>`
+        : '<div class="empty">No inventory.</div>'}</div>
+  </div>
+  <div class="card"><h2>Auto-generated YARA rule ${d.kind !== "diff" && r.yara ? `<div class="filters"><a class="copy" href="/api/jobs/${d.id}/rule.yar" style="text-decoration:none">Download .yar</a></div>` : ""}</h2>
+    ${r.yara ? `<div class="yara"><button class="copy" data-copy-yara>copy</button><pre>${hlYara(r.yara)}</pre></div>
+      <div class="note">Built from observed IOCs, encoded payload fragments and the API calls on the flagged lines. Use it to hunt for this sample's relatives across artifact stores, mirrors and endpoints.</div>`
+      : '<div class="empty">No rule: verdict is CLEAN.</div>'}</div>`;
+  el.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copy(b.dataset.copy, b));
+  const y = el.querySelector("[data-copy-yara]"); if (y) y.onclick = () => copy(r.yara, y);
+}
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); } catch { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  const o = btn.textContent; btn.textContent = "copied ✓"; setTimeout(() => btn.textContent = o, 1200);
+}
+
+/* ================= diff view ================= */
+function renderDiff(d) {
+  const {a, b, diff: x} = d.result;
+  const bad = x.verdict_change[1] === "MALICIOUS" && x.verdict_change[0] !== "MALICIOUS";
+  const cls = bad ? "bad" : (x.verdict_change[0] !== x.verdict_change[1] || x.new_findings.length) ? "warn" : "ok";
+  const nio = [...x.new_iocs.domains.map(v => ["domain",v]), ...x.new_iocs.ips.map(v => ["ip",v]), ...x.new_iocs.urls.map(v => ["url",v])];
+  const side = (r, lab) => `<div class="side"><div class="l">${lab}</div><div class="v">${esc(r.package)} <span style="color:var(--mute);font-weight:500">${esc(r.version)}</span></div>
+    <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><span class="badge b-${r.verdict}">${r.verdict}</span><span class="note" style="margin:0">risk ${r.risk_score} · ${r.findings.filter(f => f.severity !== "info").length} signals</span>
+    <button class="copy" data-side="${lab === "Baseline (A)" ? "a" : "b"}" style="margin-left:auto">Full analysis →</button></div></div>`;
+  $("#main").innerHTML = `<div class="fade">
+  <div class="hero"><div><h1>Release diff</h1><div class="sub">What did the candidate release introduce compared to the baseline? Compromised updates of trusted packages are the most damaging supply-chain attacks.</div></div></div>
+  <div class="card"><div class="dvs">${side(a, "Baseline (A)")}<div class="bigarrow">→</div>${side(b, "Candidate (B)")}</div></div>
+  <div class="assess ${cls}"><span style="font-size:18px">${bad ? "⚠" : cls === "warn" ? "!" : "✓"}</span><div>${esc(x.assessment)}</div></div>
+  <div class="grid3" style="margin-bottom:16px">
+    <div class="card"><h2>Files changed</h2>
+      <div class="fchips">${x.files.added.map(f => `<span class="fchip added">+ ${esc(f)}</span>`).join("")}${x.files.modified.map(f => `<span class="fchip modified">~ ${esc(f)}</span>`).join("")}${x.files.removed.map(f => `<span class="fchip removed">− ${esc(f)}</span>`).join("")}</div>
+      ${!x.files.added.length && !x.files.modified.length && !x.files.removed.length ? '<div class="empty">Identical file trees.</div>' : ""}</div>
+    <div class="card"><h2>New indicators <span class="cnt">${nio.length}</span></h2>
+      ${nio.length ? nio.map(([t,v]) => `<div style="margin-bottom:6px"><span class="tt">${t}</span> <code>${esc(v)}</code></div>`).join("") : '<div class="empty">None.</div>'}</div>
+    <div class="card"><h2>New ATT&amp;CK techniques <span class="cnt">${x.new_techniques.length}</span></h2>
+      ${x.new_techniques.length ? x.new_techniques.map(t => `<div class="tech" style="margin-bottom:6px">${esc(TNAME[t]||t)}<code>${esc(t)}</code></div>`).join("") : '<div class="empty">None.</div>'}</div>
+  </div>
+  <div class="card"><h2>New behaviour in ${esc(b.version)} <span class="cnt">${x.new_findings.length} signals</span></h2>
+    ${x.new_findings.map((f,i) => findingCard(f, i === 0)).join("") || '<div class="empty">No new risky behaviour.</div>'}
+    ${x.resolved_findings.length ? `<div class="note" style="margin-top:10px">${x.resolved_findings.length} signal(s) present in ${esc(a.version)} no longer appear.</div>` : ""}</div>
+  <div class="card"><h2>Code changes <span class="cnt">${x.patches.length} files · flagged files first</span></h2>
+    ${x.patches.map(p => `<div class="patch"><div class="ph"><span class="st ${p.status}">${p.status}</span>${p.flagged ? '<span class="st flag">flagged</span>' : ""}<span>${esc(p.file)}</span></div>
+      <div class="body">${p.lines.map(l => `<div class="${l.startsWith("+++") || l.startsWith("---") ? "m" : l.startsWith("@@") ? "h" : l.startsWith("+") ? "a" : l.startsWith("-") ? "d" : ""}">${esc(l) || " "}</div>`).join("")}
+      ${p.truncated ? '<div class="m">… truncated</div>' : ""}</div></div>`).join("") || '<div class="empty">No text changes.</div>'}</div></div>`;
+  $("#main").querySelectorAll("[data-side]").forEach(btn => btn.onclick = () => { S.diffSide = btn.dataset.side; S.sub = "overview"; renderJob(); $("#main").scrollTop = 0; });
+}
+
+/* ================= batch view ================= */
+function renderBatch() {
+  const jobs = S.jobs.filter(j => j.batch === S.route.id).reverse();
+  if (!jobs.length) { $("#main").innerHTML = '<div class="card"><div class="empty">Batch not found.</div></div>'; return; }
+  const bench = jobs.some(j => j.truth !== undefined && j.truth !== null) || jobs.some(j => /\((malicious|benign|heldout)\)$/.test(j.label));
+  const done = jobs.filter(j => j.status === "done");
+  const c = v => done.filter(j => j.verdict === v).length;
+  let statsHtml;
+  if (bench) {
+    const tp = done.filter(j => j.truth && j.verdict !== "CLEAN").length, fp = done.filter(j => j.truth === false && j.verdict !== "CLEAN").length;
+    const fn = done.filter(j => j.truth && j.verdict === "CLEAN").length, proven = done.filter(j => j.truth && j.verdict === "MALICIOUS").length;
+    const pct = (a,b) => b ? Math.round(100*a/b) + "%" : "–";
+    statsHtml = `<div class="stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="stat" style="color:var(--green)"><div class="k">Precision</div><div class="v">${pct(tp,tp+fp)}</div><div class="x">${tp} TP · ${fp} FP</div></div>
+      <div class="stat" style="color:var(--blue)"><div class="k">Recall (suspicious+)</div><div class="v">${pct(tp,tp+fn)}</div><div class="x">${fn} missed</div></div>
+      <div class="stat" style="color:var(--red)"><div class="k">Proven malicious</div><div class="v">${proven}/${done.filter(j => j.truth).length}</div><div class="x">runtime evidence</div></div>
+      <div class="stat" style="color:var(--amber)"><div class="k">False positives</div><div class="v">${fp}</div><div class="x">benign flagged</div></div></div>`;
+  } else {
+    statsHtml = `<div class="stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="stat" style="color:var(--blue)"><div class="k">Dependencies</div><div class="v" style="color:var(--text)">${jobs.length}</div><div class="x">${done.length} analysed</div></div>
+      <div class="stat" style="color:var(--red)"><div class="k">Malicious</div><div class="v">${c("MALICIOUS")}</div><div class="x">block immediately</div></div>
+      <div class="stat" style="color:var(--amber)"><div class="k">Suspicious</div><div class="v">${c("SUSPICIOUS")}</div><div class="x">review</div></div>
+      <div class="stat" style="color:var(--green)"><div class="k">Clean</div><div class="v">${c("CLEAN")}</div><div class="x">${jobs.filter(j => j.status === "error").length} failed</div></div></div>`;
+  }
+  const order = {MALICIOUS:0, SUSPICIOUS:1, CLEAN:2};
+  const rows = bench ? jobs : [...jobs].sort((x,y) => (order[x.verdict] ?? 3) - (order[y.verdict] ?? 3) || (y.risk||0) - (x.risk||0));
+  $("#main").innerHTML = `<div class="fade">
+    <div class="hero"><div><h1>${bench ? "Benchmark" : "Dependency risk report"}</h1>
+      <div class="sub">${done.length}/${jobs.length} complete. ${bench ? "Ground truth comes from the corpus labels; held-out samples were written after rule tuning." : "Sorted by verdict and risk, worst first."}</div></div></div>
+    ${statsHtml}
+    <div class="card"><table class="tbl"><tr><th>${bench ? "Sample" : "Package"}</th>${bench ? "<th>Truth</th>" : "<th>Version</th>"}<th>Verdict</th><th>Risk</th><th>Time</th></tr>
+      ${rows.map(j => { const wrong = bench && j.status === "done" && (j.truth ? j.verdict === "CLEAN" : j.verdict !== "CLEAN");
+        return `<tr class="click ${wrong ? "wrong" : ""}" data-go="#/job/${j.id}"><td>${esc(bench ? j.label : (j.package || j.label))}</td>
+        <td>${bench ? (j.truth ? '<span style="color:var(--red)">malicious</span>' : '<span style="color:var(--green)">benign</span>') : esc(j.version || "")}</td>
+        <td>${badgeFor(j)}</td><td>${j.risk ?? ""}</td><td>${j.duration ? j.duration + "s" : ""}</td></tr>`; }).join("")}
+    </table></div></div>`;
+  $("#main").querySelectorAll("[data-go]").forEach(r => r.onclick = () => go(r.dataset.go));
+}
+
+/* ================= keyboard ================= */
+document.addEventListener("keydown", e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if (e.key === "/" && !typing) { e.preventDefault(); $("#q").focus(); }
+  else if (e.key === "Escape") { if (typing) document.activeElement.blur(); else go("#/"); }
+  else if (!typing && (e.key === "j" || e.key === "k")) {
+    const items = [...document.querySelectorAll("#jobs [data-go]")]; if (!items.length) return;
+    let i = items.findIndex(n => n.classList.contains("sel"));
+    i = e.key === "j" ? Math.min(items.length - 1, i + 1) : Math.max(0, i - 1);
+    go(items[i].dataset.go);
+  }
+});
+
+/* ================= boot ================= */
+(async () => {
+  try {
+    const h = await api("/api/health");
+    $("#ver").textContent = "v" + h.version + " · history saved";
+    $("#nsdot").className = "dot " + (h.netns ? "ok" : "warn");
+    $("#nstext").textContent = h.netns ? "sandbox: kernel netns" : "sandbox: audit hook only";
+    S.samples = await api("/api/samples");
+    const g = {malicious:"Malicious simulations", benign:"Tricky benign", heldout:"Held-out"};
+    if (S.samples.length) {
+      $("#sample").innerHTML = Object.keys(g).map(k => `<optgroup label="${g[k]}">${S.samples.filter(x => x.set === k).map(x =>
+        `<option value="${k}/${esc(x.name)}" ${x.name === "colouramaa" ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("");
+      const all = S.samples.map(x => `<option value="${x.set}/${esc(x.name)}">${esc(x.name)} · ${x.set}</option>`).join("");
+      $("#da").innerHTML = all; $("#db").innerHTML = all;
+      $("#da").value = "versions/colorkit-1.4.0"; $("#db").value = "versions/colorkit-1.4.1";
+    } else {
+      $("#sample").innerHTML = "<option>Corpus not built</option>";
+      $("#labnote").innerHTML = "Run <code>python tests/build_corpus.py</code> first.";
+    }
+  } catch {}
+  await refreshJobs();
+  route();
+  setInterval(async () => {
+    const active = S.jobs.some(j => j.status === "queued" || j.status === "running");
+    if (active) await refreshJobs();
+    if (S.route.view === "job" && S.detail && !S.detail.result && S.detail.status !== "error") await loadDetail();
+  }, 900);
+})();
+</script>
+</body>
+</html>

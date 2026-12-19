@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "supplytrace"
+version = "1.0.0"
+description = "Evidence-gated detection of malicious open-source packages (static taint + honeytoken detonation)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "Yuvaraja S"}]
+keywords = ["supply-chain", "malware", "pypi", "sandbox", "honeytoken", "sast", "security"]
+dependencies = ["setuptools>=68"]   # lets the sandbox run real setup.py install hooks
+classifiers = ["Topic :: Security", "Operating System :: POSIX :: Linux", "Programming Language :: Python :: 3"]
+
+[project.urls]
+Homepage = "https://github.com/yuvaraja26/supplytrace"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+supplytrace = "supplytrace.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["supplytrace*"]
+
+[tool.setuptools.package-data]
+supplytrace = ["webui/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
